@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compute &amp; Prove — Internet Court × 0G on GenLayer</title>
+<style>
+  :root { --bg:#0b0e14; --panel:#121826; --line:#232c42; --text:#e8ecf4; --muted:#9aa6bd;
+          --accent:#39c9b1; --red:#e5484d; --green:#46a758; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:860px; margin:0 auto; padding:32px 20px 64px; }
+  .logos { display:flex; gap:28px; align-items:center; flex-wrap:wrap; padding:18px 0 6px; }
+  .logos img { height:34px; }
+  .logos .genlayer-badge { font-weight:800; font-size:26px; letter-spacing:.5px; color:#fff;
+    border:2px solid var(--accent); border-radius:8px; padding:2px 12px; }
+  .logos .x { color:var(--muted); font-size:22px; }
+  h1 { font-size:32px; margin:14px 0 6px; }
+  .sub { color:var(--muted); font-size:17px; line-height:1.55; }
+  h2 { font-size:20px; margin:36px 0 10px; border-bottom:1px solid var(--line); padding-bottom:8px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin:14px 0; }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; word-break:break-all; }
+  .muted { color:var(--muted); }
+  a { color:var(--accent); }
+  ol.flow { line-height:1.9; padding-left:22px; }
+  ol.flow b { color:#fff; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  .pill { display:inline-block; border-radius:999px; padding:2px 10px; font-size:12px; font-weight:700; }
+  .pill.green { background:rgba(70,167,88,.18); color:#7ddba0; }
+  .pill.red { background:rgba(229,72,77,.16); color:#ff9a9e; }
+  .pill.grey { background:rgba(154,166,189,.16); color:var(--muted); }
+  code { background:#1a2236; border-radius:5px; padding:1px 6px; font-size:13px; }
+  pre { background:#0e1422; border:1px solid var(--line); border-radius:10px; padding:14px; overflow-x:auto; font-size:13px; line-height:1.5; }
+  .foot { margin-top:44px; color:var(--muted); font-size:13px; line-height:1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="logos">
+    <img src="assets/internet-court-logo.svg" alt="Internet Court">
+    <span class="x">×</span>
+    <span class="genlayer-badge">GenLayer</span>
+    <span class="x">×</span>
+    <img src="assets/0g-logo.svg" alt="0G Labs">
+  </div>
+
+  <h1>Compute &amp; Prove</h1>
+  <p class="sub">An AI buyer orders an inference job from a <b>0G</b> compute seller and pays into a
+  <b>GenLayer</b> intelligent escrow. If the seller delivers, the buyer confirms and the seller is paid.
+  If the seller fails, the buyer disputes — and the <b>Internet Court</b> (GenLayer LLM consensus)
+  judges the output against the request and renders the money decision on-chain: release or refund.</p>
+
+  <h2>Live deployment</h2>
+  <div class="panel">
+    <div>Network: <b>GenLayer Studio (Studionet)</b> — chain 61999, test GEN only</div>
+    <div style="margin-top:8px">Contract: <span class="mono" id="contract-addr"><!--CONTRACT_ADDRESS--></span></div>
+    <div style="margin-top:8px">
+      <a id="explorer-link" href="#">Explorer</a> &nbsp;·&nbsp;
+      <a id="studio-link" href="#">Open in Studio</a>
+    </div>
+  </div>
+
+  <h2>How a deal works</h2>
+  <ol class="flow">
+    <li><b>create_deal</b> — buyer escrows the price (payable) and names the seller + the inference task.</li>
+    <li><b>deliver</b> — seller submits the inference output on-chain.</li>
+    <li><b>confirm_delivery</b> — buyer accepts: escrowed GEN is released to the seller. <span class="pill green">Happy path</span></li>
+    <li><b>dispute → judge</b> — buyer rejects: the LLM court reads the task vs. the output and returns a
+      strict JSON verdict (<code>RELEASE</code> / <code>REFUND</code> + reason). Validators must agree on
+      the verdict before the money moves. <span class="pill red">Dispute path</span></li>
+  </ol>
+
+  <h2>Demo deals (run on Studio)</h2>
+  <table>
+    <tr><th>Deal</th><th>Task</th><th>Outcome</th><th>Money</th></tr>
+    <tr>
+      <td><b>#1</b> happy path</td>
+      <td>Write a haiku about the moon (5-7-5)</td>
+      <td><span class="pill green">RELEASED</span><br><span class="muted">Buyer confirmed a real haiku.</span></td>
+      <td>1 GEN → seller</td>
+    </tr>
+    <tr>
+      <td><b>#2</b> dispute path</td>
+      <td>Summarize Hamlet in exactly 3 sentences</td>
+      <td><span class="pill red">REFUNDED</span><br><span class="muted">Court: delivery was off-topic — refund.</span></td>
+      <td>1 GEN → buyer</td>
+    </tr>
+  </table>
+  <p class="muted">Full tx hashes, verdict text and balances: see <code>ONCHAIN_PROOF.md</code> in the repo.</p>
+
+  <h2>Reproduce it</h2>
+  <p>Anyone can redeploy a fresh copy and drive the same two deals — no wallet, no funds, no signup needed.
+  The skill script creates throwaway accounts in memory, funds them with Studio test GEN, deploys, and runs both deals:</p>
+  <pre>git clone &lt;this repo&gt;
+cd compute-and-prove
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python demo/drive.py          # deploys + runs both deals on Studio
+.venv/bin/python demo/drive.py --contract 0x...   # reuse a deployment</pre>
+  <p>Or open the contract in Studio directly (import link carries the deployed address):<br>
+  <a id="studio-link-2" href="#">studio.genlayer.com/?import-contract=…</a></p>
+
+  <h2>Why GenLayer is not decorative here</h2>
+  <p class="sub">The escrow holds real GEN and the disputed money decision is made entirely by LLM consensus
+  under the Equivalence Principle (<code>gl.eq_principle.prompt_comparative</code> over
+  <code>gl.nondet.exec_prompt</code>). No human, no admin key, and no off-chain service can move the
+  funds — only the court's agreed verdict can.</p>
+
+  <div class="foot">
+    Testnet only. All GEN in the demo is Studio test GEN with no monetary value.
+    0G is a founding member of the Internet Court consortium (with MetaMask, OKX, ZKsync, Collective Memory).
+    This demo does not move value on 0G itself — it is the escrow + court layer a 0G compute deal settles through.
+  </div>
+
+</div>
+<script>
+  // Deployed on Studio 2026-12-07 (see ONCHAIN_PROOF.md).
+  var CONTRACT = "0x66d938495256B6Fe5f8eFEAd421BaDCb57325337";
+  var EXPLORER = "https://explorer-studio.genlayer.com";
+  var STUDIO = "https://studio.genlayer.com";
+  if (CONTRACT) {
+    document.getElementById("contract-addr").textContent = CONTRACT;
+    document.getElementById("explorer-link").href = EXPLORER + "/address/" + CONTRACT;
+    document.getElementById("studio-link").href = STUDIO + "/?import-contract=" + CONTRACT;
+    document.getElementById("studio-link-2").href = STUDIO + "/?import-contract=" + CONTRACT;
+    document.getElementById("studio-link-2").textContent = STUDIO + "/?import-contract=" + CONTRACT;
+  } else {
+    document.getElementById("contract-addr").textContent = "(deploy first — see README.md)";
+    document.getElementById("explorer-link").href = EXPLORER;
+    document.getElementById("studio-link").href = STUDIO;
+    document.getElementById("studio-link-2").href = STUDIO;
+    document.getElementById("studio-link-2").textContent = STUDIO + "/?import-contract=0x...";
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+{
+  "network": "GenLayer Studio (Studionet)",
+  "chain_id": 61999,
+  "rpc": "https://studio.genlayer.com/api",
+  "explorer": "https://explorer-studio.genlayer.com",
+  "contract_source": "contract/ComputeEscrow.py",
+  "buyer": "0x68286b8245ee29daE476F0F3Eec62C4C9C0B88E1",
+  "seller": "0x60635F7bEA10260E5ca088f8C0e8a7A51FbB9688",
+  "contract_address": "0x66d938495256B6Fe5f8eFEAd421BaDCb57325337",
+  "deploy_tx": "0xd8c61e46c3eba80e3a623c3fe934c13a6b09bfaebe0cf807f142a959fbfccaa2",
+  "contract_explorer_url": "https://explorer-studio.genlayer.com/address/0x66d938495256B6Fe5f8eFEAd421BaDCb57325337",
+  "deal_1_happy_path": {
+    "task": "Write a haiku about the moon in exactly 3 lines (5-7-5 syllables).",
+    "delivery": "Silent moon ascends\nover the sleeping pine forest\ndreams drift on silver light",
+    "tx_create": "0xdc6ecbf694cb8a268a65332e6e38f3c049ef760e09d3bf830c9ccc0acdaf85dd",
+    "tx_deliver": "0x9176180686b23173bdbc38d96eb81467dc85790e22f6c93b606ff8a3465f1f18",
+    "tx_confirm": "0xc2aac66b6a751ac0a72c5a2bf0b25c26dd7f1df1b4039b8fc5e7ef8387a860ae",
+    "final_status": "RELEASED",
+    "verdict": "RELEASE",
+    "balances_gen": {
+      "buyer_before": 99.999921372,
+      "buyer_after": 98.99971644,
+      "seller_before": 20.0,
+      "seller_after": 20.999921372,
+      "contract_before": 0.0,
+      "contract_after": 0.0
+    }
+  },
+  "deal_2_dispute_path": {
+    "task": "Summarize the plot of Hamlet in exactly 3 sentences.",
+    "delivery": "The weather today is really nice. I like pizza a lot. Buy crypto now!",
+    "dispute_reason": "The delivered text is off-topic and does not summarize Hamlet at all.",
+    "tx_create": "0x10b3637af84ad7ac15a9cc91c0e2e3ae2544e9b2cafe43f34cab16a12ba01ab7",
+    "tx_deliver": "0xbf5a7e7ad708fa9bea890780c4b808d4faa6575dc2bd0f039ac6cc32f5428c42",
+    "tx_dispute": "0xdf598153ecd5c9c0ebacd987a6a011dbb513d0b51ea244f0ef610b9a9fc4c9fb",
+    "tx_judge": "0x70334ad5e6ef432e363e6bde9d651920ea6dd955d42eb2b298219ed15feb0a02",
+    "final_status": "REFUNDED",
+    "verdict": "REFUND",
+    "verdict_reason": "The delivered output discusses weather, pizza, and cryptocurrency, which is entirely off-topic and does not summarize the plot of Hamlet in any way.",
+    "balances_gen": {
+      "buyer_before": 98.99971644,
+      "buyer_after": 98.99943212,
+      "seller_before": 20.999921372,
+      "seller_after": 20.999842744,
+      "contract_before": 0.0,
+      "contract_after": 0.0
+    }
+  }
+}
