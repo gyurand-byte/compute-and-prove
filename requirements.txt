@@ -1,0 +1,7 @@
+# Pinned versions actually used for the Studio run on 2026-12-07.
+# genlayer-test is only needed for the local GLSim path (see README).
+genlayer-py==0.19.2
+genlayer-test==0.30.2
+web3==8.0.0
+pytest==9.2.0
+genvm-linter==0.11.0
