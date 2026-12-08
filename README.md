@@ -140,8 +140,8 @@ instructions smuggled inside a delivery cannot steer the verdict.
 1. **The ≤45 s polished demo video — DONE.** Video assembled (41.7 s,
    5 shots rendered from the real Studio run + AI voiceover) and posted
    on X 08/12 20:26: https://x.com/gyurand92/status/2130292986709938481
-2. **The public GitHub repo.** Nothing has been published. Tuyen
-   publishes this directory via his Chrome (repo + the Studio contract
+2. **The public GitHub repo — DONE.** Published 08/12 2026:
+   https://github.com/gyurand-byte/compute-and-prove (Studio contract
    import link `https://studio.genlayer.com/?import-contract=0x66d938495256B6Fe5f8eFEAd421BaDCb57325337`).
 3. **The builder-wg Discord role IS required to submit.** Mission 101's
    API record lists `required_discord_roles: ["builder-wg"]`
