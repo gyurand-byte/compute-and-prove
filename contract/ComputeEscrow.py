@@ -3,6 +3,7 @@
 
 from genlayer import *
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import json
 
 """
@@ -26,6 +27,10 @@ Flow:
   2. deliver(deal_id, output)            — seller submits the job output.
   3a. confirm_delivery(deal_id)           — buyer accepts: seller is paid.
   3b. dispute(deal_id, reason)            — buyer rejects: court is called.
+  3c. claim_timeout(deal_id)              — buyer silent after delivery:
+                                              anyone triggers LLM
+                                              adjudication (no auto-release);
+                                              seller silent: auto-refund.
   4. judge(deal_id)                       — anyone triggers the LLM court;
                                               RELEASE pays the seller,
                                               REFUND pays the buyer.
@@ -46,6 +51,7 @@ NOTE ON THE IMPORT STYLE (diagnosed 2026-12-07):
 
 from genlayer import *
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import json
 
 
@@ -58,6 +64,29 @@ class _Wallet:
 
     class Write:
         pass
+
+
+def _now() -> u256:
+    """Consensus-pinned transaction time as Unix seconds."""
+    raw = None
+    try:
+        raw = gl.message_raw.get("datetime")
+    except Exception:
+        raw = None
+    if raw is None or str(raw).strip() == "":
+        try:
+            raw = getattr(gl.message, "datetime", None)
+        except Exception:
+            raw = None
+    if raw is not None and str(raw).strip() != "":
+        text = str(raw).strip()
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        dt = datetime.fromisoformat(text)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return u256(int(dt.timestamp()))
+    return u256(int(datetime.now(timezone.utc).timestamp()))
 
 
 def _pay(to: Address, amount: u256) -> None:
@@ -77,15 +106,21 @@ class Deal:
     dispute_reason: str
     verdict: str
     verdict_reason: str
+    created_at: u256
+    delivered_at: u256
     status: str  # FUNDED | DELIVERED | DISPUTED | RELEASED | REFUNDED
 
 
 class ComputeEscrow(gl.Contract):
     deals: TreeMap[u256, Deal]
     deal_count: u256
+    response_window_seconds: u256
 
-    def __init__(self):
+    def __init__(self, response_window_seconds: u256):
+        if response_window_seconds == u256(0):
+            raise gl.vm.UserError("response window must be greater than 0")
         self.deal_count = u256(0)
+        self.response_window_seconds = response_window_seconds
 
     # ------------------------------------------------------------------
     # Views
@@ -93,6 +128,10 @@ class ComputeEscrow(gl.Contract):
     @gl.public.view
     def get_deal_count(self) -> u256:
         return self.deal_count
+
+    @gl.public.view
+    def get_response_window(self) -> u256:
+        return self.response_window_seconds
 
     @gl.public.view
     def get_deal(self, deal_id: u256) -> str:
@@ -109,6 +148,12 @@ class ComputeEscrow(gl.Contract):
                 "dispute_reason": deal.dispute_reason,
                 "verdict": deal.verdict,
                 "verdict_reason": deal.verdict_reason,
+                "created_at": int(deal.created_at),
+                "delivered_at": int(deal.delivered_at),
+                "response_deadline": int(
+                    (deal.delivered_at if deal.status == "DELIVERED" else deal.created_at)
+                    + self.response_window_seconds
+                ),
                 "status": deal.status,
             }
         )
@@ -144,6 +189,8 @@ class ComputeEscrow(gl.Contract):
             dispute_reason="",
             verdict="",
             verdict_reason="",
+            created_at=_now(),
+            delivered_at=u256(0),
             status="FUNDED",
         )
         self.deal_count = deal_id + u256(1)
@@ -162,6 +209,7 @@ class ComputeEscrow(gl.Contract):
         if len(output) > 8000:
             raise gl.vm.UserError("output is too long (max 8000 chars)")
         deal.delivery = output
+        deal.delivered_at = _now()
         deal.status = "DELIVERED"
         self.deals[deal_id] = deal
 
@@ -178,6 +226,47 @@ class ComputeEscrow(gl.Contract):
         deal.verdict_reason = "Buyer confirmed the delivery."
         self.deals[deal_id] = deal
         _pay(deal.seller, deal.price)
+
+    @gl.public.write
+    def claim_timeout(self, deal_id: u256) -> str:
+        """Permissionless timeout settlement — silence cannot lock funds.
+
+        DELIVERED + buyer silent past the response window -> the deal is
+        moved to DISPUTED and the LLM court adjudicates it in this same
+        transaction. The seller is NOT auto-paid: an off-task delivery
+        can still be refunded by verdict. Anyone (seller, buyer, or a
+        third party) may trigger this; the court decides, not the caller.
+        FUNDED + seller silent past the window -> buyer refunded (there
+        is no delivery to adjudicate).
+
+        Duplicate-payout guard: settlement only runs from DELIVERED /
+        FUNDED and the status is flipped to a terminal state before any
+        transfer, so a second claim_timeout/judge/confirm call reverts
+        on the status check and cannot pay twice.
+        """
+        deal = self.deals[deal_id]
+        now = _now()
+        if deal.status == "DELIVERED":
+            if now <= deal.delivered_at + self.response_window_seconds:
+                raise gl.vm.UserError("response window still open for the buyer")
+            # Buyer inactivity opens adjudication; it does not decide it.
+            deal.dispute_reason = (
+                "Buyer neither confirmed nor disputed within the response "
+                "window; adjudication triggered by timeout."
+            )
+            deal.status = "DISPUTED"
+            self.deals[deal_id] = deal
+            return self._settle_by_court(deal_id)
+        if deal.status == "FUNDED":
+            if now <= deal.created_at + self.response_window_seconds:
+                raise gl.vm.UserError("response window still open for the seller")
+            deal.status = "REFUNDED"
+            deal.verdict = "REFUND"
+            deal.verdict_reason = "Seller never delivered within the response window; auto-refunded to the buyer."
+            self.deals[deal_id] = deal
+            _pay(deal.buyer, deal.price)
+            return "REFUNDED_BY_TIMEOUT"
+        raise gl.vm.UserError("deal cannot time out in its current status")
 
     @gl.public.write
     def dispute(self, deal_id: u256, reason: str) -> None:
@@ -279,12 +368,11 @@ not complete the task."""
             pass
         return "REFUND", "Court verdict could not be parsed; refunding the buyer."
 
-    @gl.public.write
-    def judge(self, deal_id: u256) -> str:
-        """Run the Internet Court on a disputed deal and settle it on-chain.
+    def _settle_by_court(self, deal_id: u256) -> str:
+        """Adjudicate a DISPUTED deal and pay exactly once, by verdict.
 
-        Anyone may call this (the court does the deciding, not the caller).
-        Returns the verdict JSON.
+        The terminal status is written before the transfer, so no second
+        judge/claim_timeout/confirm call can settle the same deal again.
         """
         deal = self.deals[deal_id]
         if deal.status != "DISPUTED":
@@ -301,3 +389,12 @@ not complete the task."""
             self.deals[deal_id] = deal
             _pay(deal.buyer, deal.price)
         return json.dumps({"verdict": verdict, "reason": reason})
+
+    @gl.public.write
+    def judge(self, deal_id: u256) -> str:
+        """Run the Internet Court on a disputed deal and settle it on-chain.
+
+        Anyone may call this (the court does the deciding, not the caller).
+        Returns the verdict JSON.
+        """
+        return self._settle_by_court(deal_id)
